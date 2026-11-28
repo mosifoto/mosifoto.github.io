@@ -116,11 +116,10 @@ dialog::backdrop{background:rgba(30,20,10,.45)}
   <button class="btn primary" onclick="document.getElementById('dlgInstall').close()">Mengerti</button>
 </dialog>
 
+<script src="./sample.js"></script>
 <script>
 "use strict";
-/* ===== Preset jadi (mesin per-piksel, tanpa ctx.filter — aman di HP) =====
-   p: bright, contrast, sat, warm (r+/b-), fade (angkat hitam), grain, vig */
-const EFFECT={id:"y2k",name:"Y2K Digicam Pop",p:{b:6,c:14,s:22,w:4,f:6,g:10,v:8}};
+const EFFECT={id:"y2k",name:"Y2K Digicam Pop"};
 const curPreset=EFFECT;
 let pekat=88, mode="split", splitPos=50;
 let origData=null, procData=null, W=0, H=0, hasPhoto=false, fileName="mosifoto";
@@ -130,29 +129,46 @@ const cvA=$("cvAsli"), cvH=$("cvHasil"), stage=$("stage");
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2400);}
 
 /* ===== Render ===== */
-function processPixels(src,p){
-  const out=new ImageData(new Uint8ClampedArray(src.data),src.width,src.height);
-  const d=out.data,s=src.data,w=src.width,h=src.height;
-  const cf=1+p.c/100, bf=1+p.b/100;
+/* ===== Mesin efek tunggal: Y2K Digicam Pop v2 =====
+   Racikan meniru hasil contoh FNATIX: exposure -> kontras + S-curve filmik ->
+   saturasi pop (hue hangat ekstra) -> split tone (highlight emas, shadow teal)
+   -> fade tipis -> bloom highlight -> grain halus + vignette. Semua per-piksel
+   + canvas biasa (tanpa ctx.filter, aman di HP). */
+function processY2K(src){
+  const w=src.width, h=src.height, s=src.data;
+  const out=new ImageData(new Uint8ClampedArray(s), w, h);
+  const d=out.data;
   for(let i=0;i<d.length;i+=4){
-    let r=s[i]*bf, g=s[i+1]*bf, bl=s[i+2]*bf;
-    r=(r-128)*cf+128; g=(g-128)*cf+128; bl=(bl-128)*cf+128;
-    const lum=0.299*r+0.587*g+0.114*bl, sf=1+p.s/100;
-    r=lum+(r-lum)*sf; g=lum+(g-lum)*sf; bl=lum+(bl-lum)*sf;
-    r+=p.w*1.4; bl-=p.w*1.4; g+=p.w*0.3;
-    const f=p.f/100*28; r=r*(1-f/255)+f; g=g*(1-f/255)+f; bl=bl*(1-f/255)+f;
-    if(p.g){const n=(Math.random()-0.5)*p.g*1.6; r+=n; g+=n; bl+=n;}
-    d[i]=r; d[i+1]=g; d[i+2]=bl; d[i+3]=255;
+    let r=s[i]/255, g=s[i+1]/255, b=s[i+2]/255;
+    r=Math.min(1,r*1.05); g=Math.min(1,g*1.05); b=Math.min(1,b*1.05);
+    r=(r-0.5)*1.16+0.5; g=(g-0.5)*1.16+0.5; b=(b-0.5)*1.16+0.5;
+    r+=r*(1-r)*(r-0.5); g+=g*(1-g)*(g-0.5); b+=b*(1-b)*(b-0.5);
+    r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
+    const lum=0.299*r+0.587*g+0.114*b;
+    r=lum+(r-lum)*1.38; g=lum+(g-lum)*1.38; b=lum+(b-lum)*1.38;
+    if(r>b && r>=g){ r*=1.07; g*=1.0175; b*=0.9895; }
+    r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
+    const lum2=0.299*r+0.587*g+0.114*b;
+    const wh=Math.min(1,Math.max(0,(lum2-0.55)/0.45)), ws=Math.min(1,Math.max(0,(0.45-lum2)/0.45));
+    r+=wh*0.045-ws*0.015; g+=wh*0.012+ws*0.02; b-=wh*0.05; b+=ws*0.04;
+    r=r*0.97+0.02; g=g*0.97+0.02; b=b*0.97+0.02;
+    d[i]=Math.min(1,Math.max(0,r))*255; d[i+1]=Math.min(1,Math.max(0,g))*255; d[i+2]=Math.min(1,Math.max(0,b))*255; d[i+3]=255;
   }
-  if(p.v){ /* vignette sederhana */
-    const cx=w/2, cy=h/2, max=Math.hypot(cx,cy);
-    const img=out, dd=img.data;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const dist=Math.hypot(x-cx,y-cy)/max, k=1-(p.v/100)*Math.pow(dist,2)*0.55, idx=(y*w+x)*4;
-      dd[idx]*=k; dd[idx+1]*=k; dd[idx+2]*=k;
-    }
+  const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
+  const cx=cv.getContext("2d"); cx.putImageData(out,0,0);
+  const sm=document.createElement("canvas"); sm.width=Math.max(2,w>>3); sm.height=Math.max(2,h>>3);
+  sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);
+  cx.globalCompositeOperation="screen"; cx.globalAlpha=0.16; cx.imageSmoothingEnabled=true;
+  cx.drawImage(sm,0,0,w,h);
+  cx.globalCompositeOperation="source-over"; cx.globalAlpha=1;
+  const fin=cx.getImageData(0,0,w,h), fd=fin.data;
+  const cxp=w/2, cyp=h/2, maxd=Math.hypot(cxp,cyp);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const idx=(y*w+x)*4, dist=Math.hypot(x-cxp,y-cyp)/maxd, k=1-0.16*dist*dist;
+    const n=(Math.random()-0.5)*5.6;
+    fd[idx]=fd[idx]*k+n; fd[idx+1]=fd[idx+1]*k+n; fd[idx+2]=fd[idx+2]*k+n;
   }
-  return out;
+  return fin;
 }
 function blend(a,b,k){
   const out=new ImageData(new Uint8ClampedArray(a.data),a.width,a.height);
@@ -164,7 +180,7 @@ function render(){
   if(!hasPhoto)return;
   if(curPreset.id==="asli"||pekat===0){cvH.getContext("2d").putImageData(origData,0,0);}
   else{
-    if(!procData)procData=processPixels(origData,curPreset.p);
+    if(!procData)procData=processY2K(origData);
     cvH.getContext("2d").putImageData(pekat===100?procData:blend(origData,procData,pekat/100),0,0);
   }
   $("lblHasil").textContent="HASIL "+pekat+"%";
@@ -201,19 +217,14 @@ function loadImage(img,name){
   $("empty").style.display="none";
   $("infoDim").textContent=W+" × "+H+" PX";
   $("infoRatio").textContent="RASIO "+(W/H).toFixed(2)+":1";
-  render(); toast("Foto siap — pilih preset & geser split-nya");
+  render(); toast("Foto siap — geser split-nya & atur kepekatannya");
 }
 $("fileInput").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{loadImage(img,f.name);URL.revokeObjectURL(img.src);};img.src=URL.createObjectURL(f);});
 const openFile=()=>$("fileInput").click();
 $("btnUpload").onclick=openFile;$("btnUpload0").onclick=openFile;
-$("btnSample").onclick=()=>{ /* foto contoh digambar prosedural: gradasi senja + siluet */
-  const c=document.createElement("canvas");c.width=736;c.height=928;const x=c.getContext("2d");
-  const gr=x.createLinearGradient(0,0,0,928);gr.addColorStop(0,"#f7c873");gr.addColorStop(.55,"#e2703a");gr.addColorStop(1,"#5b2a4a");x.fillStyle=gr;x.fillRect(0,0,736,928);
-  x.fillStyle="#ffe9a8";x.beginPath();x.arc(368,380,90,0,7);x.fill();
-  x.fillStyle="#3a1f33";x.beginPath();x.moveTo(0,928);x.lineTo(0,700);x.quadraticCurveTo(240,620,420,710);x.quadraticCurveTo(600,790,736,720);x.lineTo(736,928);x.closePath();x.fill();
-  const img=new Image();img.onload=()=>loadImage(img,"foto-contoh");img.src=c.toDataURL();
+$("btnSample").onclick=()=>{ /* foto contoh: potret senja di balkon, mirip contoh FNATIX */
+  const img=new Image(); img.onload=()=>loadImage(img,"foto-contoh"); img.src=SAMPLE_SRC;
 };
-
 /* Aksi bawah */
 function hasilBlob(cb){cvH.toBlob(cb,"image/png");}
 $("btnDownload").onclick=()=>{if(!hasPhoto)return toast("Upload foto dulu ya");hasilBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fileName+"_"+curPreset.id+"_"+pekat+"pct.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Hasil diunduh");});};

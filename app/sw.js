@@ -1,5 +1,5 @@
-const CACHE = "mosifoto-pwa-v4";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE = "mosifoto-pwa-v5";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg", "./sample.js"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
