@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOSIFOTO — Editor Preset Praktis</title>
+<meta name="description" content="Editor foto praktis: upload, pilih preset jadi, geser before/after, atur kepekatan, unduh.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf3e7">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MOSIFOTO">
+<style>
+:root{--bg:#faf3e7;--card:#fffdf8;--ink:#241a12;--muted:#8a7a68;--accent:#c75b26;--accent2:#2f6f6a;--line:#e8dcc8;--radius:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:900;letter-spacing:.14em;font-size:18px}.logo span{color:var(--accent)}
+.tag{font-size:11px;color:var(--muted);letter-spacing:.08em}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:active{transform:scale(.97)}
+main{max-width:560px;margin:0 auto;padding:12px 12px 28px}
+.tabs{display:flex;gap:6px;background:#efe4d0;border-radius:999px;padding:4px;margin-bottom:10px}
+.tabs button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:999px;font-weight:800;font-size:13px;color:var(--muted);cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.stage{position:relative;border-radius:var(--radius);overflow:hidden;background:#ddd2bf;aspect-ratio:4/5;touch-action:none;user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cvEditedWrap{position:absolute;inset:0}
+.lbl{position:absolute;top:10px;z-index:5;background:rgba(20,14,8,.72);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:5px 9px;border-radius:7px;pointer-events:none}
+.lbl.l{left:10px}.lbl.r{right:10px;background:var(--accent)}
+.splitline{position:absolute;top:0;bottom:0;width:3px;background:#3b82f6;z-index:6;transform:translateX(-50%);pointer-events:none}
+.handle{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:#3b82f6;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted);z-index:7;background:var(--card)}
+.info{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted);letter-spacing:.04em;padding:9px 2px 0;font-weight:700;flex-wrap:wrap}
+.info b{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:12px}
+.card h3{margin:0 0 4px;font-size:13px;letter-spacing:.08em}
+.row{display:flex;justify-content:space-between;align-items:center}
+.pct{font-weight:900;color:var(--accent);font-size:16px}
+input[type=range]{width:100%;height:34px;accent-color:var(--accent);cursor:pointer}
+.presets{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:2px solid var(--line);background:#fff;border-radius:999px;padding:9px 13px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip.on{border-color:var(--accent);background:#fdeee2;color:var(--accent)}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.actions .btn{padding:11px 4px;font-size:12.5px}
+.hint{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#241a12;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;font-weight:700;z-index:50;transition:.25s;max-width:92vw;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+dialog{border:1px solid var(--line);border-radius:18px;padding:20px;max-width:92vw;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(30,20,10,.45)}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="logo">MOSI<span>FOTO</span></div><div class="tag">STUDIO PRESET • PWA</div></div>
+  <button class="btn primary" id="btnInstall">Pasang App</button>
+</header>
+<main>
+  <div class="tabs" role="tablist">
+    <button id="tabSplit" class="on">Split Geser</button>
+    <button id="tabHasil">Hasil</button>
+    <button id="tabAsli">Foto Asli</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cvAsli"></canvas>
+    <div id="cvEditedWrap"><canvas id="cvHasil"></canvas></div>
+    <div class="lbl l" id="lblAsli">ASLI</div>
+    <div class="lbl r" id="lblHasil">HASIL 88%</div>
+    <div class="splitline" id="splitLine"><div class="handle">&lt;&gt;</div></div>
+    <div class="empty" id="empty">
+      <div style="font-size:34px">🖼️</div>
+      <b style="color:var(--ink)">Upload foto kamu</b>
+      <span>Pilih preset jadi di bawah, geser garis biru buat bandingkan ASLI vs HASIL, atur Kepekatan Efek, lalu Unduh.</span>
+      <button class="btn primary" id="btnUpload0">Pilih Foto</button>
+      <button class="btn" id="btnSample">Pakai Foto Contoh</button>
+    </div>
+  </div>
+
+  <div class="info"><span id="infoDim">— × — PX</span><span id="infoRatio">RASIO —</span><b id="infoPreset">Y2K DIGICAM POP</b></div>
+
+  <section class="card">
+    <div class="row"><h3>KEPEKATAN EFEK</h3><span class="pct" id="pctVal">88%</span></div>
+    <input type="range" id="rngPekat" min="0" max="100" value="88">
+    <div class="hint" style="margin-top:0">0% = foto asli persis • 100% = efek preset penuh</div>
+  </section>
+
+  <section class="card">
+    <h3>PILIH PRESET (SUDAH JADI)</h3>
+    <div class="presets" id="presetRow"></div>
+  </section>
+
+  <div class="actions">
+    <button class="btn" id="btnUpload">Ganti Foto</button>
+    <button class="btn" id="btnCopy">Salin</button>
+    <button class="btn" id="btnShare">Share</button>
+    <button class="btn primary" id="btnDownload">Unduh</button>
+  </div>
+
+  <p class="hint">Semua proses di HP kamu sendiri — tanpa server, tanpa biaya per edit, bisa offline setelah dipasang. Pasang ke home screen: Android lewat tombol <b>Pasang App</b> di atas, iPhone lewat <b>Share → Add to Home Screen</b> di Safari.</p>
+</main>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+<div id="toast"></div>
+
+<dialog id="dlgIos">
+  <h3 style="margin-top:0">Pasang di iPhone</h3>
+  <p class="hint">1. Buka halaman ini di <b>Safari</b><br>2. Tap tombol <b>Share</b> (kotak dengan panah ke atas)<br>3. Pilih <b>Add to Home Screen</b> → <b>Add</b><br><br>Ikon MOSIFOTO akan muncul di home screen dan terbuka full screen seperti aplikasi.</p>
+  <button class="btn primary" onclick="document.getElementById('dlgIos').close()">Mengerti</button>
+</dialog>
+
+<script>
+"use strict";
+/* ===== Preset jadi (mesin per-piksel, tanpa ctx.filter — aman di HP) =====
+   p: bright, contrast, sat, warm (r+/b-), fade (angkat hitam), grain, vig */
+const PRESETS=[
+ {id:"asli",name:"Asli",p:{b:0,c:0,s:0,w:0,f:0,g:0,v:0}},
+ {id:"y2k",name:"Y2K Digicam Pop",p:{b:6,c:14,s:22,w:4,f:6,g:10,v:8}},
+ {id:"portra",name:"Portra 400",p:{b:2,c:6,s:8,w:10,f:10,g:14,v:10}},
+ {id:"fuji",name:"Fuji 400H",p:{b:4,c:4,s:6,w:-6,f:12,g:12,v:8}},
+ {id:"ektar",name:"Ektar 100",p:{b:0,c:12,s:26,w:8,f:2,g:10,v:12}},
+ {id:"chrome",name:"Classic Chrome",p:{b:0,c:10,s:-14,w:-2,f:8,g:8,v:14}},
+ {id:"cinestill",name:"CineStill 800T",p:{b:-2,c:10,s:12,w:-12,f:6,g:16,v:18}},
+ {id:"disposable",name:"Disposable 98",p:{b:8,c:6,s:14,w:12,f:14,g:20,v:20}},
+ {id:"cleangirl",name:"Clean Girl",p:{b:10,c:2,s:-4,w:4,f:6,g:0,v:4}},
+ {id:"korean",name:"Korean Glow",p:{b:14,c:-2,s:2,w:2,f:8,g:0,v:2}},
+ {id:"golden",name:"Golden Hour",p:{b:6,c:8,s:16,w:20,f:4,g:6,v:10}},
+ {id:"ccd",name:"CCD Digicam",p:{b:4,c:12,s:18,w:0,f:4,g:12,v:10}},
+ {id:"tealorange",name:"Teal & Orange",p:{b:0,c:12,s:14,w:6,f:2,g:4,v:12}}
+];
+let curPreset=PRESETS[1], pekat=88, mode="split", splitPos=50;
+let origData=null, procData=null, W=0, H=0, hasPhoto=false, fileName="mosifoto";
+
+const $=id=>document.getElementById(id);
+const cvA=$("cvAsli"), cvH=$("cvHasil"), stage=$("stage");
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2400);}
+
+/* ===== Render ===== */
+function processPixels(src,p){
+  const out=new ImageData(new Uint8ClampedArray(src.data),src.width,src.height);
+  const d=out.data,s=src.data,w=src.width,h=src.height;
+  const cf=1+p.c/100, bf=1+p.b/100;
+  for(let i=0;i<d.length;i+=4){
+    let r=s[i]*bf, g=s[i+1]*bf, bl=s[i+2]*bf;
+    r=(r-128)*cf+128; g=(g-128)*cf+128; bl=(bl-128)*cf+128;
+    const lum=0.299*r+0.587*g+0.114*bl, sf=1+p.s/100;
+    r=lum+(r-lum)*sf; g=lum+(g-lum)*sf; bl=lum+(bl-lum)*sf;
+    r+=p.w*1.4; bl-=p.w*1.4; g+=p.w*0.3;
+    const f=p.f/100*28; r=r*(1-f/255)+f; g=g*(1-f/255)+f; bl=bl*(1-f/255)+f;
+    if(p.g){const n=(Math.random()-0.5)*p.g*1.6; r+=n; g+=n; bl+=n;}
+    d[i]=r; d[i+1]=g; d[i+2]=bl; d[i+3]=255;
+  }
+  if(p.v){ /* vignette sederhana */
+    const cx=w/2, cy=h/2, max=Math.hypot(cx,cy);
+    const img=out, dd=img.data;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const dist=Math.hypot(x-cx,y-cy)/max, k=1-(p.v/100)*Math.pow(dist,2)*0.55, idx=(y*w+x)*4;
+      dd[idx]*=k; dd[idx+1]*=k; dd[idx+2]*=k;
+    }
+  }
+  return out;
+}
+function blend(a,b,k){
+  const out=new ImageData(new Uint8ClampedArray(a.data),a.width,a.height);
+  const d=out.data, da=a.data, db=b.data;
+  for(let i=0;i<d.length;i+=4){d[i]=da[i]*(1-k)+db[i]*k; d[i+1]=da[i+1]*(1-k)+db[i+1]*k; d[i+2]=da[i+2]*(1-k)+db[i+2]*k; d[i+3]=255;}
+  return out;
+}
+function render(){
+  if(!hasPhoto)return;
+  if(curPreset.id==="asli"||pekat===0){cvH.getContext("2d").putImageData(origData,0,0);}
+  else{
+    if(!procData)procData=processPixels(origData,curPreset.p);
+    cvH.getContext("2d").putImageData(pekat===100?procData:blend(origData,procData,pekat/100),0,0);
+  }
+  $("lblHasil").textContent="HASIL "+pekat+"%";
+  $("infoPreset").textContent=curPreset.name.toUpperCase();
+  applyMode();
+}
+function applyMode(){
+  const wrap=$("cvEditedWrap"), line=$("splitLine");
+  if(mode==="split"){wrap.style.clipPath=`inset(0 0 0 ${splitPos}%)`;wrap.style.display="block";line.style.display="block";line.style.left=splitPos+"%";$("lblAsli").style.display="block";$("lblHasil").style.display="block";}
+  else if(mode==="hasil"){wrap.style.clipPath="none";wrap.style.display="block";line.style.display="none";$("lblAsli").style.display="none";$("lblHasil").style.display="block";}
+  else{wrap.style.display="none";line.style.display="none";$("lblAsli").style.display="block";$("lblHasil").style.display="none";}
+}
+function setMode(m){mode=m;["Split","Hasil","Asli"].forEach(t=>$("tab"+t).classList.remove("on"));$("tab"+(m==="split"?"Split":m==="hasil"?"Hasil":"Asli")).classList.add("on");applyMode();}
+$("tabSplit").onclick=()=>setMode("split");$("tabHasil").onclick=()=>setMode("hasil");$("tabAsli").onclick=()=>setMode("asli");
+
+/* Split geser: drag di atas foto */
+function moveSplit(clientX){const r=stage.getBoundingClientRect();splitPos=Math.min(98,Math.max(2,(clientX-r.left)/r.width*100));if(mode!=="split")setMode("split");applyMode();}
+let dragging=false;
+stage.addEventListener("pointerdown",e=>{if(!hasPhoto)return;dragging=true;stage.setPointerCapture(e.pointerId);moveSplit(e.clientX);});
+stage.addEventListener("pointermove",e=>{if(dragging)moveSplit(e.clientX);});
+stage.addEventListener("pointerup",()=>dragging=false);
+
+/* Kepekatan */
+$("rngPekat").addEventListener("input",e=>{pekat=+e.target.value;$("pctVal").textContent=pekat+"%";render();});
+
+/* Preset chips */
+const row=$("presetRow");
+PRESETS.forEach(p=>{const b=document.createElement("button");b.className="chip"+(p===curPreset?" on":"");b.textContent=p.name;b.onclick=()=>{curPreset=p;procData=null;row.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");render();};row.appendChild(b);});
+
+/* Load foto */
+function loadImage(img,name){
+  const MAX=1280, sc=Math.min(1,MAX/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));
+  W=Math.round((img.naturalWidth||img.width)*sc); H=Math.round((img.naturalHeight||img.height)*sc);
+  [cvA,cvH].forEach(c=>{c.width=W;c.height=H;});
+  cvA.getContext("2d").drawImage(img,0,0,W,H);
+  origData=cvA.getContext("2d").getImageData(0,0,W,H); procData=null; hasPhoto=true; fileName=(name||"mosifoto").replace(/\.[^.]+$/,"");
+  stage.style.aspectRatio=W+" / "+H;
+  $("empty").style.display="none";
+  $("infoDim").textContent=W+" × "+H+" PX";
+  $("infoRatio").textContent="RASIO "+(W/H).toFixed(2)+":1";
+  render(); toast("Foto siap — pilih preset & geser split-nya");
+}
+$("fileInput").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{loadImage(img,f.name);URL.revokeObjectURL(img.src);};img.src=URL.createObjectURL(f);});
+const openFile=()=>$("fileInput").click();
+$("btnUpload").onclick=openFile;$("btnUpload0").onclick=openFile;
+$("btnSample").onclick=()=>{ /* foto contoh digambar prosedural: gradasi senja + siluet */
+  const c=document.createElement("canvas");c.width=736;c.height=928;const x=c.getContext("2d");
+  const gr=x.createLinearGradient(0,0,0,928);gr.addColorStop(0,"#f7c873");gr.addColorStop(.55,"#e2703a");gr.addColorStop(1,"#5b2a4a");x.fillStyle=gr;x.fillRect(0,0,736,928);
+  x.fillStyle="#ffe9a8";x.beginPath();x.arc(368,380,90,0,7);x.fill();
+  x.fillStyle="#3a1f33";x.beginPath();x.moveTo(0,928);x.lineTo(0,700);x.quadraticCurveTo(240,620,420,710);x.quadraticCurveTo(600,790,736,720);x.lineTo(736,928);x.closePath();x.fill();
+  const img=new Image();img.onload=()=>loadImage(img,"foto-contoh");img.src=c.toDataURL();
+};
+
+/* Aksi bawah */
+function hasilBlob(cb){cvH.toBlob(cb,"image/png");}
+$("btnDownload").onclick=()=>{if(!hasPhoto)return toast("Upload foto dulu ya");hasilBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fileName+"_"+curPreset.id+"_"+pekat+"pct.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Hasil diunduh");});};
+$("btnCopy").onclick=async()=>{if(!hasPhoto)return toast("Upload foto dulu ya");try{const b=await new Promise(r=>hasilBlob(r));await navigator.clipboard.write([new ClipboardItem({"image/png":b})]);toast("Hasil disalin — tinggal paste");}catch(e){toast("Salin tidak didukung browser ini, pakai Unduh ya");}};
+$("btnShare").onclick=async()=>{if(!hasPhoto)return toast("Upload foto dulu ya");try{const b=await new Promise(r=>hasilBlob(r));const f=new File([b],"mosifoto.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:"MOSIFOTO"});else if(navigator.share)await navigator.share({title:"MOSIFOTO",text:"Hasil edit MOSIFOTO"});else toast("Share tidak didukung browser ini");}catch(e){}};
+
+/* Pasang PWA */
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;});
+$("btnInstall").onclick=async()=>{
+  if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;return;}
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(isIos){$("dlgIos").showModal();}
+  else if(window.matchMedia("(display-mode: standalone)").matches){toast("App sudah terpasang di home screen");}
+  else toast("Buka menu browser (⋮) → Install aplikasi / Tambah ke Layar Utama");
+};
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+</script>
+</body>
+</html>

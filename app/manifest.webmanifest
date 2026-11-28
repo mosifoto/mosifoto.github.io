@@ -1,0 +1,25 @@
+{
+  "background_color": "#faf3e7",
+  "description": "Upload foto, pilih preset jadi, geser before/after, atur kepekatan efek, unduh.",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "name": "MOSIFOTO — Editor Preset Praktis",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "MOSIFOTO",
+  "start_url": "./index.html",
+  "theme_color": "#faf3e7"
+}
