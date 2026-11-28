@@ -98,7 +98,7 @@ dialog::backdrop{background:rgba(30,20,10,.45)}
     <button class="btn primary" id="btnDownload">Unduh</button>
   </div>
 
-  <p class="hint">Semua proses di HP kamu sendiri — tanpa server, tanpa biaya per edit, bisa offline setelah dipasang. Pasang ke home screen: Android lewat tombol <b>Pasang App</b> di atas, iPhone lewat <b>Share → Add to Home Screen</b> di Safari.</p>
+  <p class="hint">Mesin efek: Y2K Flash Putih Soft v5. Semua proses di HP kamu sendiri — tanpa server, tanpa biaya per edit, bisa offline setelah dipasang. Pasang ke home screen: Android lewat tombol <b>Pasang App</b> di atas, iPhone lewat <b>Share → Add to Home Screen</b> di Safari.</p>
 </main>
 
 <input type="file" id="fileInput" accept="image/*" hidden>
@@ -129,13 +129,13 @@ const cvA=$("cvAsli"), cvH=$("cvHasil"), stage=$("stage");
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2400);}
 
 /* ===== Render ===== */
-/* ===== Mesin efek tunggal: Y2K Digicam Pop v4 — FLASH PUTIH SOFT =====
-   Arahan user: flash putih bersih (bukan oranye) dan kontrasnya jangan tinggi —
-   hasil di video contoh itu SOFT: transisi halus, hitam terangkat, glow lembut.
-   exposure lembut + pusat terang (jatuh cahaya flash) -> kontras rendah +
-   S-curve sangat lembut -> saturasi pop halus -> highlight putih bersih,
-   shadow agak dingin -> fade (hitam terangkat) -> bloom lembut ->
-   grain halus + vignette tipis. Per-piksel + canvas biasa (tanpa ctx.filter). */
+/* ===== Mesin efek tunggal: Y2K Digicam Pop v5 — FLASH PUTIH SOFT+ =====
+   Arahan user: flash putih bersih (bukan oranye) dan SOFT kayak hasil di video
+   contoh: kontras rendah, area gelap TERANGKAT (detail shadow kebuka, rambut
+   tidak item pekat), glow lembut. exposure lembut -> gamma pembuka shadow ->
+   S-curve sangat lembut -> saturasi halus -> highlight putih bersih ->
+   fade jelas (hitam terangkat) -> bloom lebar -> grain sangat halus.
+   Per-piksel + canvas biasa (tanpa ctx.filter, aman di HP). */
 function processY2K(src){
   const w=src.width, h=src.height, s=src.data;
   const out=new ImageData(new Uint8ClampedArray(s), w, h);
@@ -143,32 +143,32 @@ function processY2K(src){
   const cxp=w/2, cyp=h/2, maxd=Math.hypot(cxp,cyp);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
     const i=(y*w+x)*4;
-    const dist=Math.hypot(x-cxp,y-cyp)/maxd, gain=1+0.10*(1-dist*dist);
-    let r=s[i]/255*gain*1.05, g=s[i+1]/255*gain*1.05, b=s[i+2]/255*gain*1.05;
-    r=Math.min(1,r); g=Math.min(1,g); b=Math.min(1,b);
-    r=(r-0.5)*1.04+0.5; g=(g-0.5)*1.04+0.5; b=(b-0.5)*1.04+0.5;
-    r+=0.35*r*(1-r)*(r-0.5); g+=0.35*g*(1-g)*(g-0.5); b+=0.35*b*(1-b)*(b-0.5);
+    const dist=Math.hypot(x-cxp,y-cyp)/maxd, gain=1+0.08*(1-dist*dist);
+    let r=Math.pow(Math.min(1,s[i]/255*gain*1.04),0.82),
+        g=Math.pow(Math.min(1,s[i+1]/255*gain*1.04),0.82),
+        b=Math.pow(Math.min(1,s[i+2]/255*gain*1.04),0.82);
+    r+=0.20*r*(1-r)*(r-0.5); g+=0.20*g*(1-g)*(g-0.5); b+=0.20*b*(1-b)*(b-0.5);
     r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
     const lum=0.299*r+0.587*g+0.114*b;
-    r=lum+(r-lum)*1.20; g=lum+(g-lum)*1.20; b=lum+(b-lum)*1.20;
+    r=lum+(r-lum)*1.12; g=lum+(g-lum)*1.12; b=lum+(b-lum)*1.12;
     r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
     const lum2=0.299*r+0.587*g+0.114*b;
     const wh=Math.min(1,Math.max(0,(lum2-0.55)/0.45)), ws=Math.min(1,Math.max(0,(0.45-lum2)/0.45));
-    r+=wh*0.015-ws*0.008; g+=wh*0.015+ws*0.006; b+=wh*0.015+ws*0.024;
-    r=r*0.955+0.032; g=g*0.955+0.032; b=b*0.955+0.032;
+    r+=wh*0.012-ws*0.006; g+=wh*0.012+ws*0.005; b+=wh*0.012+ws*0.02;
+    r=r*0.93+0.055; g=g*0.93+0.055; b=b*0.93+0.055;
     d[i]=Math.min(1,Math.max(0,r))*255; d[i+1]=Math.min(1,Math.max(0,g))*255; d[i+2]=Math.min(1,Math.max(0,b))*255; d[i+3]=255;
   }
   const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
   const cx=cv.getContext("2d"); cx.putImageData(out,0,0);
-  const sm=document.createElement("canvas"); sm.width=Math.max(2,w>>3); sm.height=Math.max(2,h>>3);
+  const sm=document.createElement("canvas"); sm.width=Math.max(2,w>>4); sm.height=Math.max(2,h>>4);
   sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);
-  cx.globalCompositeOperation="screen"; cx.globalAlpha=0.20; cx.imageSmoothingEnabled=true;
+  cx.globalCompositeOperation="screen"; cx.globalAlpha=0.26; cx.imageSmoothingEnabled=true;
   cx.drawImage(sm,0,0,w,h);
   cx.globalCompositeOperation="source-over"; cx.globalAlpha=1;
   const fin=cx.getImageData(0,0,w,h), fd=fin.data;
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const idx=(y*w+x)*4, dist=Math.hypot(x-cxp,y-cyp)/maxd, k=1-0.13*dist*dist;
-    const n=(Math.random()-0.5)*4.6;
+    const idx=(y*w+x)*4, dist=Math.hypot(x-cxp,y-cyp)/maxd, k=1-0.10*dist*dist;
+    const n=(Math.random()-0.5)*3.6;
     fd[idx]=fd[idx]*k+n; fd[idx+1]=fd[idx+1]*k+n; fd[idx+2]=fd[idx+2]*k+n;
   }
   return fin;
