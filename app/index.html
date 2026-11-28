@@ -129,43 +129,45 @@ const cvA=$("cvAsli"), cvH=$("cvHasil"), stage=$("stage");
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2400);}
 
 /* ===== Render ===== */
-/* ===== Mesin efek tunggal: Y2K Digicam Pop v2 =====
-   Racikan meniru hasil contoh FNATIX: exposure -> kontras + S-curve filmik ->
-   saturasi pop (hue hangat ekstra) -> split tone (highlight emas, shadow teal)
-   -> fade tipis -> bloom highlight -> grain halus + vignette. Semua per-piksel
-   + canvas biasa (tanpa ctx.filter, aman di HP). */
+/* ===== Mesin efek tunggal: Y2K Digicam Pop v3 — FLASH PUTIH =====
+   Arahan user: jangan oranye; flash-nya putih bersih ala flash digicam langsung.
+   exposure + pusat terang (jatuh cahaya flash) -> kontras + S-curve netral ->
+   saturasi pop netral -> highlight putih bersih, shadow agak dingin ->
+   bloom netral -> grain digicam + vignette. Per-piksel + canvas biasa
+   (tanpa ctx.filter, aman di HP). */
 function processY2K(src){
   const w=src.width, h=src.height, s=src.data;
   const out=new ImageData(new Uint8ClampedArray(s), w, h);
   const d=out.data;
-  for(let i=0;i<d.length;i+=4){
-    let r=s[i]/255, g=s[i+1]/255, b=s[i+2]/255;
-    r=Math.min(1,r*1.05); g=Math.min(1,g*1.05); b=Math.min(1,b*1.05);
-    r=(r-0.5)*1.16+0.5; g=(g-0.5)*1.16+0.5; b=(b-0.5)*1.16+0.5;
-    r+=r*(1-r)*(r-0.5); g+=g*(1-g)*(g-0.5); b+=b*(1-b)*(b-0.5);
+  const cxp=w/2, cyp=h/2, maxd=Math.hypot(cxp,cyp);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    const dist=Math.hypot(x-cxp,y-cyp)/maxd, gain=1+0.14*(1-dist*dist);
+    let r=s[i]/255*gain*1.07, g=s[i+1]/255*gain*1.07, b=s[i+2]/255*gain*1.07;
+    r=Math.min(1,r); g=Math.min(1,g); b=Math.min(1,b);
+    r=(r-0.5)*1.15+0.5; g=(g-0.5)*1.15+0.5; b=(b-0.5)*1.15+0.5;
+    r+=0.9*r*(1-r)*(r-0.5); g+=0.9*g*(1-g)*(g-0.5); b+=0.9*b*(1-b)*(b-0.5);
     r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
     const lum=0.299*r+0.587*g+0.114*b;
-    r=lum+(r-lum)*1.38; g=lum+(g-lum)*1.38; b=lum+(b-lum)*1.38;
-    if(r>b && r>=g){ r*=1.07; g*=1.0175; b*=0.9895; }
+    r=lum+(r-lum)*1.26; g=lum+(g-lum)*1.26; b=lum+(b-lum)*1.26;
     r=Math.min(1,Math.max(0,r)); g=Math.min(1,Math.max(0,g)); b=Math.min(1,Math.max(0,b));
     const lum2=0.299*r+0.587*g+0.114*b;
     const wh=Math.min(1,Math.max(0,(lum2-0.55)/0.45)), ws=Math.min(1,Math.max(0,(0.45-lum2)/0.45));
-    r+=wh*0.045-ws*0.015; g+=wh*0.012+ws*0.02; b-=wh*0.05; b+=ws*0.04;
-    r=r*0.97+0.02; g=g*0.97+0.02; b=b*0.97+0.02;
+    r+=wh*0.02-ws*0.01; g+=wh*0.02+ws*0.008; b+=wh*0.02+ws*0.03;
+    r=r*0.985+0.008; g=g*0.985+0.008; b=b*0.985+0.008;
     d[i]=Math.min(1,Math.max(0,r))*255; d[i+1]=Math.min(1,Math.max(0,g))*255; d[i+2]=Math.min(1,Math.max(0,b))*255; d[i+3]=255;
   }
   const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
   const cx=cv.getContext("2d"); cx.putImageData(out,0,0);
   const sm=document.createElement("canvas"); sm.width=Math.max(2,w>>3); sm.height=Math.max(2,h>>3);
   sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);
-  cx.globalCompositeOperation="screen"; cx.globalAlpha=0.16; cx.imageSmoothingEnabled=true;
+  cx.globalCompositeOperation="screen"; cx.globalAlpha=0.14; cx.imageSmoothingEnabled=true;
   cx.drawImage(sm,0,0,w,h);
   cx.globalCompositeOperation="source-over"; cx.globalAlpha=1;
   const fin=cx.getImageData(0,0,w,h), fd=fin.data;
-  const cxp=w/2, cyp=h/2, maxd=Math.hypot(cxp,cyp);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const idx=(y*w+x)*4, dist=Math.hypot(x-cxp,y-cyp)/maxd, k=1-0.16*dist*dist;
-    const n=(Math.random()-0.5)*5.6;
+    const idx=(y*w+x)*4, dist=Math.hypot(x-cxp,y-cyp)/maxd, k=1-0.20*dist*dist;
+    const n=(Math.random()-0.5)*6.6;
     fd[idx]=fd[idx]*k+n; fd[idx+1]=fd[idx+1]*k+n; fd[idx+2]=fd[idx+2]*k+n;
   }
   return fin;
